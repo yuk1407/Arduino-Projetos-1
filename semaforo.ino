@@ -26,27 +26,27 @@ const int Vermelho = 11;
 
 // Sensor de som
 const int PinSensor = A1;
-const int janela = 50;            // ms de amostragem para medir a amplitude
-const int faixaMinima = 30;       // faixa mínima entre menor e maior, evita que ruído vire variação grande
+const int janela = 30;            // ms de amostragem para medir a amplitude
+const int faixaMinima = 5;        // faixa mínima entre menor e maior, evita que ruído vire variação grande
 const int volumeMinimoSilencio = 8;   // volume mínimo em lugares silenciosos
 const int volumeMinimoNormal = 15;    // volume mínimo em lugares com mais barulho
 const int limiteSilencio = 15;        // maior amplitude abaixo disso = lugar silencioso
-const int limiteBarulho = 60;         // maior amplitude acima disso = lugar barulhento
+const int limiteBarulho = 40;         // maior amplitude acima disso = lugar barulhento
 
 int amplitude = 0;
 int amplitudeMenor = 1023;        // menor som captado no verde atual
 int amplitudeMaior = 0;           // maior som captado no verde atual
 int volume = 0;
 int volumeAnterior = -1;
-const unsigned long tempoCalibracao = 2000;  // ms no início do verde só para aprender o ambiente
+const unsigned long tempoCalibracao = 500;  // ms no início do verde só para aprender o ambiente
 unsigned long inicioVerde = 0;
 int volumePico = 0;               // maior volume atingido no verde atual (fica mantido)
 float volumeSuave = 0;            // volume suavizado (evita mudanças bruscas)
-const float suavizacao = 0.3;     // 0 a 1: menor = muda mais devagar
+const float suavizacao = 0.85;    // 0 a 1: menor = muda mais devagar
 
 // Controle de tempo
 unsigned long tempoAnterior = 0;
-unsigned long intervaloSensor = 100;
+unsigned long intervaloSensor = 50;
 
 int estadoSemaforo = 0;
 unsigned long tempoEstado = 0;
@@ -103,7 +103,7 @@ void leds() {
       digitalWrite(Amarelo, LOW);
       digitalWrite(Vermelho, LOW);
 
-      if (tempoAtual - tempoEstado >= 10000) {
+      if (tempoAtual - tempoEstado >= 15000) {
         estadoSemaforo = 1;
         tempoEstado = tempoAtual;
         tocarFaixa(2);          // entrou no amarelo -> faixa 2
@@ -127,7 +127,7 @@ void leds() {
       digitalWrite(Amarelo, LOW);
       digitalWrite(Vermelho, HIGH);
 
-      if (tempoAtual - tempoEstado >= 5000) {
+      if (tempoAtual - tempoEstado >= 8000) {
         estadoSemaforo = 0;
         tempoEstado = tempoAtual;
         resetarFaixaSom();      // voltou ao verde: zera menor/maior som
