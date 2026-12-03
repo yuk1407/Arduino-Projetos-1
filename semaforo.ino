@@ -72,6 +72,14 @@ void mp3_command(byte command, int16_t dat) {
 }
 
 
+// TOCA UMA FAIXA E REPETE EM LOOP ENQUANTO A COR ESTIVER ATIVA
+void tocarFaixa(int numero) {
+  mp3_command(CMD_PLAY_W_INDEX, numero);
+  delay(100);
+  mp3_command(CMD_SINGLE_CYCLE, SINGLE_CYCLE_ON);
+}
+
+
 // REINICIA O MENOR E O MAIOR SOM (chamado toda vez que vira verde)
 void resetarFaixaSom() {
   amplitudeMenor = 1023;
@@ -90,7 +98,7 @@ void leds() {
 
   switch (estadoSemaforo) {
 
-    case 0:
+    case 0:  // VERDE
       digitalWrite(Verde, HIGH);
       digitalWrite(Amarelo, LOW);
       digitalWrite(Vermelho, LOW);
@@ -98,10 +106,11 @@ void leds() {
       if (tempoAtual - tempoEstado >= 10000) {
         estadoSemaforo = 1;
         tempoEstado = tempoAtual;
+        tocarFaixa(2);          // entrou no amarelo -> faixa 2
       }
       break;
 
-    case 1:
+    case 1:  // AMARELO
       digitalWrite(Verde, LOW);
       digitalWrite(Amarelo, HIGH);
       digitalWrite(Vermelho, LOW);
@@ -109,10 +118,11 @@ void leds() {
       if (tempoAtual - tempoEstado >= 3000) {
         estadoSemaforo = 2;
         tempoEstado = tempoAtual;
+        tocarFaixa(3);          // entrou no vermelho -> faixa 3
       }
       break;
 
-    case 2:
+    case 2:  // VERMELHO
       digitalWrite(Verde, LOW);
       digitalWrite(Amarelo, LOW);
       digitalWrite(Vermelho, HIGH);
@@ -120,7 +130,8 @@ void leds() {
       if (tempoAtual - tempoEstado >= 5000) {
         estadoSemaforo = 0;
         tempoEstado = tempoAtual;
-        resetarFaixaSom();   // voltou ao verde: zera menor/maior som
+        resetarFaixaSom();      // voltou ao verde: zera menor/maior som
+        tocarFaixa(1);          // voltou ao verde -> faixa 1
       }
       break;
   }
@@ -241,10 +252,7 @@ void setup() {
   mp3_command(CMD_SET_VOLUME, 5);              // volume inicial baixo
   delay(100);
 
-  mp3_command(CMD_PLAY_W_INDEX, 1);            // toca a faixa 0001.mp3
-  delay(200);
-
-  mp3_command(CMD_SINGLE_CYCLE, SINGLE_CYCLE_ON);  // repete a faixa em loop
+  tocarFaixa(1);                               // começa no verde com a faixa 1
 }
 
 
