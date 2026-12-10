@@ -20,7 +20,7 @@
 SoftwareSerial mp3(ARDUINO_RX, ARDUINO_TX);
 
 // LEDs
-const int Verde = 5;
+const int Verde = 8;
 const int Amarelo = 9;
 const int Vermelho = 11;
 
