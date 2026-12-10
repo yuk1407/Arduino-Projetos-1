@@ -26,12 +26,22 @@ const int Vermelho = 11;
 
 // Sensor de som
 const int PinSensor = A1;
-const int janela = 30;            // ms de amostragem para medir a amplitude
-const int faixaMinima = 5;        // faixa mínima entre menor e maior, evita que ruído vire variação grande
-const int volumeMinimoSilencio = 8;   // volume mínimo em lugares silenciosos
+const int janela = 30;                // ms de amostragem para medir a amplitude
+const int faixaMinima = 12;           // faixa mínima entre menor e maior, evita que ruído vire variação grande
+const int volumeMinimoSilencio = 12;   // volume mínimo em lugares silenciosos
 const int volumeMinimoNormal = 15;    // volume mínimo em lugares com mais barulho
 const int limiteSilencio = 15;        // maior amplitude abaixo disso = lugar silencioso
-const int limiteBarulho = 40;         // maior amplitude acima disso = lugar barulhento
+const int limiteBarulho = 30;         // maior amplitude acima disso = lugar barulhento
+
+// Anti-variação
+const float suavizacao = 0.35;            // 0 a 1: menor = muda mais devagar
+const float suavizacaoAmplitude = 0.5;    // filtro da leitura do sensor
+const int amplitudeLimite = 120;          // corta picos de ruído
+const int histerese = 1;                  // só muda o volume se a diferença for >= 1
+const unsigned long intervaloEnvio = 150; // ms mínimos entre comandos de volume
+unsigned long ultimoEnvio = 0;
+float amplitudeSuave = 0;
+bool primeiraLeitura = true;      // evita que o filtro comece em 0 e distorça o menor som
 
 int amplitude = 0;
 int amplitudeMenor = 1023;        // menor som captado no verde atual
@@ -42,7 +52,6 @@ const unsigned long tempoCalibracao = 500;  // ms no início do verde só para a
 unsigned long inicioVerde = 0;
 int volumePico = 0;               // maior volume atingido no verde atual (fica mantido)
 float volumeSuave = 0;            // volume suavizado (evita mudanças bruscas)
-const float suavizacao = 0.85;    // 0 a 1: menor = muda mais devagar
 
 // Controle de tempo
 unsigned long tempoAnterior = 0;
@@ -84,10 +93,13 @@ void tocarFaixa(int numero) {
 void resetarFaixaSom() {
   amplitudeMenor = 1023;
   amplitudeMaior = 0;
-  volumeAnterior = -1;   // força reenviar o volume no próximo verde
-  volumePico = 0;        // zera o maior volume
+  volumeAnterior = -1;     // força reenviar o volume no próximo verde
+  volumePico = 0;          // zera o maior volume
   inicioVerde = millis();  // começa a calibração
   volumeSuave = volumeMinimoSilencio;
+  amplitudeSuave = 0;
+  primeiraLeitura = true;
+  ultimoEnvio = 0;
 }
 
 
@@ -167,7 +179,14 @@ void sensor() {
 
   if (tempoAtual - tempoAnterior >= intervaloSensor) {
 
-    amplitude = medirAmplitude();
+    // Mede, corta picos de ruído e suaviza a leitura
+    int amplitudeBruta = constrain(medirAmplitude(), 0, amplitudeLimite);
+    if (primeiraLeitura) {
+      amplitudeSuave = amplitudeBruta;
+      primeiraLeitura = false;
+    }
+    amplitudeSuave = amplitudeSuave + suavizacaoAmplitude * (amplitudeBruta - amplitudeSuave);
+    amplitude = (int)amplitudeSuave;
 
     // Atualiza o menor e o maior som captados
     if (amplitude < amplitudeMenor) amplitudeMenor = amplitude;
@@ -196,19 +215,27 @@ void sensor() {
 
     // Suaviza para variar menos
     volumeSuave = volumeSuave + suavizacao * (volumeAlvo - volumeSuave);
-    volume = (int)(volumeSuave + 0.5);
+    int volumeDesejado = constrain((int)(volumeSuave + 0.5), volumeMinimo, VOLUME_MAXIMO);
 
     // Mantém o maior volume atingido: o volume não cai abaixo do pico
-    if (volume > volumePico) volumePico = volume;
-    volume = volumePico;
+    if (volumeDesejado > volumePico) volumePico = volumeDesejado;
+    volumeDesejado = volumePico;
 
-    volume = constrain(volume, volumeMinimo, VOLUME_MAXIMO);
-
-    // Envia o volume ao MP3 somente quando mudar
-    if (volume != volumeAnterior) {
+    // Envia ao MP3 com histerese, passo de 1 e intervalo mínimo
+    if (volumeAnterior < 0) {
+      // primeiro envio do verde
+      volume = volumeDesejado;
       mp3_command(CMD_SET_VOLUME, volume);
       volumeAnterior = volume;
+      ultimoEnvio = millis();
+    } else if (abs(volumeDesejado - volumeAnterior) >= histerese &&
+               millis() - ultimoEnvio >= intervaloEnvio) {
+      volume = volumeAnterior + (volumeDesejado > volumeAnterior ? 1 : -1);
+      mp3_command(CMD_SET_VOLUME, volume);
+      volumeAnterior = volume;
+      ultimoEnvio = millis();
     }
+    volume = volumeAnterior;
 
     Serial.print("Amplitude: ");
     Serial.print(amplitude);
